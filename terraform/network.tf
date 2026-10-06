@@ -21,8 +21,10 @@ resource "aws_subnet" "priv_subnet_1" {
     aws_vpc.blackjack_vpc
   ]
   tags = {
-    "Name"       = "blackjack-private1"
-    "managed-by" = "terraform"
+    "Name"                                    = "blackjack-private1"
+    "managed-by"                              = "terraform"
+    "kubernetes.io/role/internal-elb"         = "1"
+    "kubernetes.io/cluster/blackjack-cluster" = "shared"
   }
 }
 
@@ -35,8 +37,10 @@ resource "aws_subnet" "priv_subnet_2" {
     aws_vpc.blackjack_vpc
   ]
   tags = {
-    "Name"       = "blackjack-private2"
-    "managed-by" = "terraform"
+    "Name"                                    = "blackjack-private2"
+    "managed-by"                              = "terraform"
+    "kubernetes.io/role/internal-elb"         = "2"
+    "kubernetes.io/cluster/blackjack-cluster" = "shared"
   }
 }
 
@@ -49,8 +53,10 @@ resource "aws_subnet" "priv_subnet_3" {
     aws_vpc.blackjack_vpc
   ]
   tags = {
-    "Name"       = "blackjack-private3"
-    "managed-by" = "terraform"
+    "Name"                                    = "blackjack-private3"
+    "managed-by"                              = "terraform"
+    "kubernetes.io/role/internal-elb"         = "3"
+    "kubernetes.io/cluster/blackjack-cluster" = "shared"
   }
 }
 
@@ -63,8 +69,10 @@ resource "aws_subnet" "pub_subnet_1" {
     aws_vpc.blackjack_vpc
   ]
   tags = {
-    "Name"       = "blackjack-public1"
-    "managed-by" = "terraform"
+    "Name"                                    = "blackjack-public1"
+    "managed-by"                              = "terraform"
+    "kubernetes.io/role/elb"                  = "1"
+    "kubernetes.io/cluster/blackjack-cluster" = "shared"
   }
 }
 
@@ -77,8 +85,10 @@ resource "aws_subnet" "pub_subnet_2" {
     aws_vpc.blackjack_vpc
   ]
   tags = {
-    "Name"       = "blackjack-public2"
-    "managed-by" = "terraform"
+    "Name"                                    = "blackjack-public2"
+    "managed-by"                              = "terraform"
+    "kubernetes.io/role/elb"                  = "2"
+    "kubernetes.io/cluster/blackjack-cluster" = "shared"
   }
 }
 
@@ -91,8 +101,10 @@ resource "aws_subnet" "pub_subnet_3" {
     aws_vpc.blackjack_vpc
   ]
   tags = {
-    "Name"       = "blackjack-public3"
-    "managed-by" = "terraform"
+    "Name"                                    = "blackjack-public3"
+    "managed-by"                              = "terraform"
+    "kubernetes.io/role/elb"                  = "3"
+    "kubernetes.io/cluster/blackjack-cluster" = "shared"
   }
 }
 
@@ -171,7 +183,6 @@ resource "aws_nat_gateway" "nat" {
   subnet_id         = aws_subnet.pub_subnet_1.id
   allocation_id     = aws_eip.nat_eip.id
   connectivity_type = "public"
-  availability_zone = "${var.region}a"
   depends_on = [
     aws_subnet.pub_subnet_1,
     aws_eip.nat_eip,

@@ -1,0 +1,122 @@
+name: "Terraform Infrastructure Deployment"
+
+on:
+  # Terraform Apply solo con confirmación manual
+  workflow_dispatch:
+    inputs:
+      auto_approve:
+        description: "Type 'yes' to confirm the terraform apply"
+        required: true
+        default: "no"
+  # Terraform Plan en Pull Requests
+  pull_request:
+    branches:
+      - main
+
+# Solicita el JWT a GitHub
+permissions:
+  id-token: write
+  contents: read
+  pull-requests: write
+
+env:
+  AWS_REGION: us-east-2
+  TF_VAR_db_username: ${{ secrets.DB_USERNAME }}
+
+jobs:
+  # JOB 1 - Solo permite hacer el Plan
+  terraform-plan:
+    name: "Terraform Plan"
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./terraform
+    steps:
+      # Checkout del código
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+      # Autenticación en AWS con OIDC
+      - name: Configure AWS Credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::010258905019:role/github-blackjack-infra-plan
+          aws-region: ${{ env.AWS_REGION }}
+      # Instalar Terraform
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.16.4"
+      # Inicializar Terraform
+      - name: Terraform Init
+        run: terraform init
+      # Validar Terraform
+      - name: Terraform Validate
+        run: terraform validate
+      # Generar el Plan de Ejecución
+      - name: Terraform Plan
+        id: plan
+        run: terraform plan -input=false -no-color
+      # Mostrar el plan en los comentarios
+      - name: Comment Plan on PR
+        if: always() && steps.plan.outcome != 'skipped'
+        uses: actions/github-script@v7
+        env:
+          PLAN: ${{ steps.plan.outputs.stdout }}
+        with:
+          script: |
+            const max = 60000;
+            let plan = process.env.PLAN || '(no output)';
+            if (plan.length > max) {
+              plan = plan.slice(0, max) + '\n... (truncated, check the full logs)';
+            }
+            const body = `### Terraform Plan\n\`\`\`terraform\n${plan}\n\`\`\``;
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body,
+            });
+
+  # JOB 2 - Permite hacer el Apply
+  terraform-apply:
+    name: "Terraform Apply"
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.auto_approve == 'yes'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./terraform
+    steps:
+      # Checkout del código
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+      # Autenticación en AWS con OIDC
+      - name: Configure AWS Credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::010258905019:role/github-blackjack-infra
+          aws-region: ${{ env.AWS_REGION }}
+      # Asume el rol de Terraform
+      - name: Assume Terraform Execution Role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::010258905019:role/terraform-execution-role
+          aws-region: ${{ env.AWS_REGION }}
+          role-chaining: true
+      # Instalar Terraform
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.16.4"
+      # Inicializar Terraform
+      - name: Terraform Init
+        run: terraform init
+      # Validar Terraform
+      - name: Terraform Validate
+        run: terraform validate
+      # Generar el Plan de Ejecución
+      - name: Terraform Plan
+        run: terraform plan -out=tfplan
+      # Ejecutar el Apply
+      - name: Terraform Apply
+        run: terraform apply -auto-approve tfplan
