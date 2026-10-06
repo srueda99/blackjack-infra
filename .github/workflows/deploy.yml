@@ -27,6 +27,9 @@ jobs:
     name: "Terraform Plan"
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./terraform
     steps:
       # Checkout del código
       - name: Checkout Source Code
@@ -57,6 +60,9 @@ jobs:
     name: "Terraform Apply"
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.auto_approve == 'yes'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./terraform
     steps:
       # Checkout del código
       - name: Checkout Source Code
