@@ -2,16 +2,11 @@ provider "aws" {
   region = var.region
 }
 
-provider "aws" {
-  alias  = "ohio"
-  region = "us-east-2"
-}
-
 terraform {
   backend "s3" {
-    bucket       = "srueda-private-content"
-    key          = "blackjack/terraform.tfstate"
-    region       = "us-east-2"
+    bucket       = "srueda-blackjack-project"
+    key          = "terraform/terraform.tfstate"
+    region       = "us-east-1"
     use_lockfile = true
     encrypt      = true
   }

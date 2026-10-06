@@ -37,3 +37,7 @@ variable "pub_subnet_3_cidr" {
   type    = string
   default = "10.11.12.0/24"
 }
+
+variable "db_username" {
+  type = string
+}
