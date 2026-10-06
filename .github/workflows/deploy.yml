@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       auto_approve:
-        description: "Escribe 'yes' para confirmar el terraform apply"
+        description: "Type 'yes' to confirm the terraform apply"
         required: true
         default: "no"
   # Terraform Plan en Pull Requests
@@ -17,6 +17,7 @@ on:
 permissions:
   id-token: write
   contents: read
+  pull-requests: write
 
 env:
   AWS_REGION: us-east-2
@@ -54,7 +55,28 @@ jobs:
         run: terraform validate
       # Generar el Plan de Ejecución
       - name: Terraform Plan
-        run: terraform plan
+        id: plan
+        run: terraform plan -input=false -no-color
+      # Mostrar el plan en los comentarios
+      - name: Comment Plan on PR
+        if: always() && steps.plan.outcome != 'skipped'
+        uses: actions/github-script@v7
+        env:
+          PLAN: ${{ steps.plan.outputs.stdout }}
+        with:
+          script: |
+            const max = 60000;
+            let plan = process.env.PLAN || '(no output)';
+            if (plan.length > max) {
+              plan = plan.slice(0, max) + '\n... (truncated, check the full logs)';
+            }
+            const body = `### Terraform Plan\n\`\`\`terraform\n${plan}\n\`\`\``;
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body,
+            });
 
   # JOB 2 - Permite hacer el Apply
   terraform-apply:
