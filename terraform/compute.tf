@@ -110,7 +110,7 @@ resource "aws_iam_role" "github_oidc_ecr_role" {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
           }
           StringLike = {
-            "token.actions.githubusercontent.com:sub" = "repo:srueda99/blackjack-app:ref:refs/heads/main"
+            "token.actions.githubusercontent.com:sub" = "repo:srueda99@83484384/blackjack-app@1406365111:ref:refs/heads/main"
           }
         }
       }
