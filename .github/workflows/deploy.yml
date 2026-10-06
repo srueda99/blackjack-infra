@@ -20,6 +20,7 @@ permissions:
 
 env:
   AWS_REGION: us-east-2
+  TF_VAR_db_username: ${{ secrets.DB_USERNAME }}
 
 jobs:
   # JOB 1 - Solo permite hacer el Plan
