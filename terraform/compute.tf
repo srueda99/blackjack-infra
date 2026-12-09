@@ -42,9 +42,9 @@ module "eks" {
   eks_managed_node_groups = {
     cluster_nodes = {
       min_size       = 3
-      max_size       = 6
+      max_size       = 5
       desired_size   = 3
-      instance_types = ["t3.medium"]
+      instance_types = ["t3.micro"]
       capacity_type  = "ON_DEMAND"
     }
   }
