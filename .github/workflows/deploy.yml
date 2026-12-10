@@ -35,16 +35,16 @@ jobs:
     steps:
       # Checkout del código
       - name: Checkout Source Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       # Autenticación en AWS con OIDC
       - name: Configure AWS Credentials via OIDC
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::010258905019:role/github-blackjack-infra-plan
           aws-region: ${{ env.AWS_REGION }}
       # Instalar Terraform
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: "1.16.4"
       # Inicializar Terraform
@@ -60,7 +60,7 @@ jobs:
       # Mostrar el plan en los comentarios
       - name: Comment Plan on PR
         if: always() && steps.plan.outcome != 'skipped'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         env:
           PLAN: ${{ steps.plan.outputs.stdout }}
         with:
@@ -89,23 +89,23 @@ jobs:
     steps:
       # Checkout del código
       - name: Checkout Source Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       # Autenticación en AWS con OIDC
       - name: Configure AWS Credentials via OIDC
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::010258905019:role/github-blackjack-infra
           aws-region: ${{ env.AWS_REGION }}
       # Asume el rol de Terraform
       - name: Assume Terraform Execution Role
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::010258905019:role/terraform-execution-role
           aws-region: ${{ env.AWS_REGION }}
           role-chaining: true
       # Instalar Terraform
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: "1.16.4"
       # Inicializar Terraform
