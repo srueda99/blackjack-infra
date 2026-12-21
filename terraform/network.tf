@@ -39,7 +39,7 @@ resource "aws_subnet" "priv_subnet_2" {
   tags = {
     "Name"                                    = "blackjack-private2"
     "managed-by"                              = "terraform"
-    "kubernetes.io/role/internal-elb"         = "2"
+    "kubernetes.io/role/internal-elb"         = "1"
     "kubernetes.io/cluster/blackjack-cluster" = "shared"
   }
 }
@@ -55,7 +55,7 @@ resource "aws_subnet" "priv_subnet_3" {
   tags = {
     "Name"                                    = "blackjack-private3"
     "managed-by"                              = "terraform"
-    "kubernetes.io/role/internal-elb"         = "3"
+    "kubernetes.io/role/internal-elb"         = "1"
     "kubernetes.io/cluster/blackjack-cluster" = "shared"
   }
 }
@@ -87,7 +87,7 @@ resource "aws_subnet" "pub_subnet_2" {
   tags = {
     "Name"                                    = "blackjack-public2"
     "managed-by"                              = "terraform"
-    "kubernetes.io/role/elb"                  = "2"
+    "kubernetes.io/role/elb"                  = "1"
     "kubernetes.io/cluster/blackjack-cluster" = "shared"
   }
 }
@@ -103,7 +103,7 @@ resource "aws_subnet" "pub_subnet_3" {
   tags = {
     "Name"                                    = "blackjack-public3"
     "managed-by"                              = "terraform"
-    "kubernetes.io/role/elb"                  = "3"
+    "kubernetes.io/role/elb"                  = "1"
     "kubernetes.io/cluster/blackjack-cluster" = "shared"
   }
 }
@@ -202,7 +202,7 @@ resource "aws_security_group" "default_sg" {
   description = "default VPC security group"
   ingress = [
     {
-      from_port        = 0
+      from_port        = 80
       to_port          = 80
       protocol         = "tcp"
       cidr_blocks      = ["0.0.0.0/0"]

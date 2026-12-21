@@ -39,6 +39,11 @@ module "eks" {
   cluster_endpoint_private_access = true
   vpc_id                          = aws_vpc.blackjack_vpc.id
   subnet_ids                      = [aws_subnet.priv_subnet_1.id, aws_subnet.priv_subnet_2.id, aws_subnet.priv_subnet_3.id]
+  cluster_addons = {
+    eks-pod-identity-agent = {
+      most_recent = true
+    }
+  }
   eks_managed_node_groups = {
     cluster_nodes = {
       min_size       = 3
@@ -180,4 +185,12 @@ output "cluster_endpoint" {
 
 output "ecr_role_arn" {
   value = aws_iam_role.github_oidc_ecr_role.arn
+}
+
+output "rds_endpoint" {
+  value = aws_db_instance.db.address
+}
+
+output "db_secret_arn" {
+  value = aws_db_instance.db.master_user_secret[0].secret_arn
 }

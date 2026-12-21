@@ -1,19 +1,19 @@
 name: "Terraform Infrastructure Deployment"
 
 on:
-  # Terraform Apply solo con confirmación manual
+  # Terraform Apply only with manual confirmation
   workflow_dispatch:
     inputs:
       auto_approve:
         description: "Type 'yes' to confirm the terraform apply"
         required: true
         default: "no"
-  # Terraform Plan en Pull Requests
+  # Terraform Plan on Pull Requests
   pull_request:
     branches:
       - main
 
-# Solicita el JWT a GitHub
+# Retrieve JWT from GitHub
 permissions:
   id-token: write
   contents: read
@@ -24,7 +24,7 @@ env:
   TF_VAR_db_username: ${{ secrets.DB_USERNAME }}
 
 jobs:
-  # JOB 1 - Solo permite hacer el Plan
+  # JOB 1 - Only Plan is allowed
   terraform-plan:
     name: "Terraform Plan"
     if: github.event_name == 'pull_request'
@@ -33,31 +33,31 @@ jobs:
       run:
         working-directory: ./terraform
     steps:
-      # Checkout del código
+      # Checkout code
       - name: Checkout Source Code
         uses: actions/checkout@v7
-      # Autenticación en AWS con OIDC
+      # Authenticate AWS with OIDC
       - name: Configure AWS Credentials via OIDC
         uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::010258905019:role/github-blackjack-infra-plan
           aws-region: ${{ env.AWS_REGION }}
-      # Instalar Terraform
+      # Install Terraform
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: "1.16.4"
-      # Inicializar Terraform
+      # Initialize Terraform
       - name: Terraform Init
         run: terraform init
-      # Validar Terraform
+      # Validate Terraform
       - name: Terraform Validate
         run: terraform validate
-      # Generar el Plan de Ejecución
+      # Generate Execution Plan
       - name: Terraform Plan
         id: plan
         run: terraform plan -input=false -no-color
-      # Mostrar el plan en los comentarios
+      # Show plan in comments
       - name: Comment Plan on PR
         if: always() && steps.plan.outcome != 'skipped'
         uses: actions/github-script@v8
@@ -78,7 +78,7 @@ jobs:
               body,
             });
 
-  # JOB 2 - Permite hacer el Apply
+  # JOB 2 - Allow Apply
   terraform-apply:
     name: "Terraform Apply"
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.auto_approve == 'yes'
@@ -87,36 +87,135 @@ jobs:
       run:
         working-directory: ./terraform
     steps:
-      # Checkout del código
+      # Checkout code
       - name: Checkout Source Code
         uses: actions/checkout@v7
-      # Autenticación en AWS con OIDC
+      # Authenticate AWS with OIDC
       - name: Configure AWS Credentials via OIDC
         uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::010258905019:role/github-blackjack-infra
           aws-region: ${{ env.AWS_REGION }}
-      # Asume el rol de Terraform
+      # Assume Terraform Execution Role
       - name: Assume Terraform Execution Role
         uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::010258905019:role/terraform-execution-role
           aws-region: ${{ env.AWS_REGION }}
           role-chaining: true
-      # Instalar Terraform
+      # Install Terraform
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: "1.16.4"
-      # Inicializar Terraform
+      # Initialize Terraform
       - name: Terraform Init
         run: terraform init
-      # Validar Terraform
+      # Validate Terraform
       - name: Terraform Validate
         run: terraform validate
-      # Generar el Plan de Ejecución
+      # Generate Execution Plan
       - name: Terraform Plan
         run: terraform plan -out=tfplan
-      # Ejecutar el Apply
+      # Apply the Execution Plan
       - name: Terraform Apply
         run: terraform apply -auto-approve tfplan
+      # Export Terraform outputs
+      - name: Export Outputs
+        run: terraform output -json > ${{ runner.temp }}/outputs.json
+      # Generate GitHub App token
+      - name: Generate GitHub App Token
+        id: app_token
+        env:
+          GITHUB_APP_KEY: ${{ secrets.GH_APP_KEY }}
+          GITHUB_APP_ID: ${{ secrets.GH_APP_ID }}
+          TARGET_REPO: srueda99/blackjack-deploy
+        run: |
+          set -euo pipefail
+
+          b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+          now=$(date +%s)
+          header=$(printf '{"alg":"RS256","typ":"JWT"}' | b64url)
+          payload=$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' "$((now - 60))" "$((now + 540))" "$GITHUB_APP_ID" | b64url)
+
+          key_file=$(mktemp)
+          printf '%s\n' "$GITHUB_APP_KEY" > "$key_file"
+          trap 'rm -f "$key_file"' EXIT
+
+          sig=$(printf '%s.%s' "$header" "$payload" | openssl dgst -sha256 -sign "$key_file" | b64url)
+          jwt="${header}.${payload}.${sig}"
+
+          installation_id=$(curl -fsSL \
+            -H "Authorization: Bearer ${jwt}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${TARGET_REPO}/installation" \
+            | jq -r '.id')
+
+          app_token=$(curl -fsSL -X POST \
+            -H "Authorization: Bearer ${jwt}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/app/installations/${installation_id}/access_tokens" \
+            | jq -r '.token')
+
+          echo "::add-mask::$app_token"
+          echo "token=$app_token" >> "$GITHUB_OUTPUT"
+      # Checkout CD repository
+      - name: Checkout CD Repository
+        uses: actions/checkout@v7
+        with:
+          repository: srueda99/blackjack-deploy
+          token: ${{ steps.app_token.outputs.token }}
+          path: kubernetes
+      # Update values
+      - name: Update Values
+        run: |
+          RDS_ENDPOINT=$(jq -r .rds_endpoint.value $RUNNER_TEMP/outputs.json)
+          DB_SECRET_ARN=$(jq -r .db_secret_arn.value $RUNNER_TEMP/outputs.json)
+          yq -i '.config.DB_HOST = "'"$RDS_ENDPOINT"'"' kubernetes/blackjack/values-eks.yaml
+          yq -i '.externalSecret.secretId = "'"$DB_SECRET_ARN"'"' kubernetes/blackjack/values-eks.yaml
+      # Commit changes
+      - name: Commit changes
+        env:
+          TOKEN: ${{ steps.app_token.outputs.token }}
+          TARGET_REPO: srueda99/blackjack-deploy
+          BRANCH_NAME: feature/cd-deploy-eks
+          BASE_BRANCH: dev
+        run: |
+          cd kubernetes
+
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No changes in kubernetes/blackjack/values-eks.yaml."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w 0)"
+
+          git switch -C "$BRANCH_NAME"
+          git add blackjack/values-eks.yaml
+          git commit -m "chore: update DB_HOST for EKS"
+          git -c http.extraheader="$auth_header" push --force-with-lease -u origin "$BRANCH_NAME"
+
+          EXISTING_PR=$(GH_TOKEN="$TOKEN" gh pr list \
+            -R "$TARGET_REPO" \
+            --head "$BRANCH_NAME" \
+            --base "$BASE_BRANCH" \
+            --state open \
+            --json number \
+            --jq '.[0].number // empty')
+
+          if [ -n "$EXISTING_PR" ]; then
+            GH_TOKEN="$TOKEN" gh pr edit "$EXISTING_PR" \
+              -R "$TARGET_REPO" \
+              --title "chore: update DB_HOST for EKS" \
+              --body "Automated DB_HOST update from Terraform outputs."
+          else
+            GH_TOKEN="$TOKEN" gh pr create \
+              -R "$TARGET_REPO" \
+              --base "$BASE_BRANCH" \
+              --head "$BRANCH_NAME" \
+              --title "chore: update DB_HOST for EKS" \
+              --body "Automated DB_HOST update from Terraform outputs."
+          fi
