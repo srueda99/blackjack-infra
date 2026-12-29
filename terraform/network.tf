@@ -323,3 +323,10 @@ resource "aws_route_table_association" "pub_subnet_3_association" {
     aws_route_table.pub_route_table
   ]
 }
+
+# --- OUTPUTS ---
+
+output "vpc_id" {
+  description = "VPC ID"
+  value       = aws_vpc.blackjack_vpc.id
+}

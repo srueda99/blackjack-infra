@@ -49,7 +49,7 @@ module "eks" {
       min_size       = 3
       max_size       = 5
       desired_size   = 3
-      instance_types = ["t3.micro"]
+      instance_types = ["t3.medium"]
       capacity_type  = "ON_DEMAND"
     }
   }
@@ -156,7 +156,7 @@ resource "aws_db_instance" "db" {
 
 resource "aws_security_group" "rds_sg" {
   name        = "blackjack-rds-sg"
-  description = "Permitir trafico PostgreSQL únicamente desde el cluster de EKS"
+  description = "Permitir tráfico PostgreSQL únicamente desde el cluster de EKS"
   vpc_id      = aws_vpc.blackjack_vpc.id
   ingress {
     description     = "EKS"
@@ -193,4 +193,8 @@ output "rds_endpoint" {
 
 output "db_secret_arn" {
   value = aws_db_instance.db.master_user_secret[0].secret_arn
+}
+
+output "db_name" {
+  value = aws_db_instance.db.db_name
 }

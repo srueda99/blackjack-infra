@@ -169,9 +169,13 @@ jobs:
       # Update values
       - name: Update Values
         run: |
+          VPC_ID=$(jq -r .vpc_id.value $RUNNER_TEMP/outputs.json)
           RDS_ENDPOINT=$(jq -r .rds_endpoint.value $RUNNER_TEMP/outputs.json)
+          DB_NAME=$(jq -r .db_name.value $RUNNER_TEMP/outputs.json)
           DB_SECRET_ARN=$(jq -r .db_secret_arn.value $RUNNER_TEMP/outputs.json)
+          yq -i '.vpc_id = "'"$VPC_ID"'"' kubernetes/argocd/alb-controller-values.yaml
           yq -i '.config.DB_HOST = "'"$RDS_ENDPOINT"'"' kubernetes/blackjack/values-eks.yaml
+          yq -i '.config.DB_NAME = "'"$DB_NAME"'"' kubernetes/blackjack/values-eks.yaml
           yq -i '.externalSecret.secretId = "'"$DB_SECRET_ARN"'"' kubernetes/blackjack/values-eks.yaml
       # Commit changes
       - name: Commit changes
@@ -184,7 +188,7 @@ jobs:
           cd kubernetes
 
           if [ -z "$(git status --porcelain)" ]; then
-            echo "No changes in kubernetes/blackjack/values-eks.yaml."
+            echo "No changes. Nothing to do."
             exit 0
           fi
 
@@ -194,8 +198,8 @@ jobs:
           auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w 0)"
 
           git switch -C "$BRANCH_NAME"
-          git add blackjack/values-eks.yaml
-          git commit -m "chore: update DB_HOST for EKS"
+          git add blackjack/values-eks.yaml argocd/alb-controller-values.yaml
+          git commit -m "[INFRA] Update DB_HOST for EKS"
           git -c http.extraheader="$auth_header" push --force-with-lease -u origin "$BRANCH_NAME"
 
           EXISTING_PR=$(GH_TOKEN="$TOKEN" gh pr list \
@@ -209,13 +213,13 @@ jobs:
           if [ -n "$EXISTING_PR" ]; then
             GH_TOKEN="$TOKEN" gh pr edit "$EXISTING_PR" \
               -R "$TARGET_REPO" \
-              --title "chore: update DB_HOST for EKS" \
+              --title "[INFRA] Update DB_HOST for EKS" \
               --body "Automated DB_HOST update from Terraform outputs."
           else
             GH_TOKEN="$TOKEN" gh pr create \
               -R "$TARGET_REPO" \
               --base "$BASE_BRANCH" \
               --head "$BRANCH_NAME" \
-              --title "chore: update DB_HOST for EKS" \
+              --title "[INFRA] Update DB_HOST for EKS" \
               --body "Automated DB_HOST update from Terraform outputs."
           fi
