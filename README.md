@@ -21,11 +21,9 @@ A terminal Blackjack game also playable via REST API and taken all the way to AW
 | [blackjack-app](https://github.com/srueda99/blackjack-app)       | Game and API source code, Dockerfile, image build pipeline |
 | [blackjack-deploy](https://github.com/srueda99/blackjack-deploy) | Helm charts and Argo CD applications (GitOps)              |
 
-After a one-time bootstrap, nothing is deployed by hand: pipelines open pull requests against the GitOps repo and Argo CD does the rest.
-
 ## Structure
 
-```mermaid
+```
 blackjack-infra/
 ├── .github/
 │   └── workflows/
@@ -62,6 +60,35 @@ blackjack-deploy/
 │   └── values-eks.yaml
 └── README.md
 ```
+
+## Architecture
+
+```mermaid
+flowchart LR
+  user([Player]) --> alb[ALB]
+  subgraph EKS[Amazon EKS · private subnets]
+    api[FastAPI pods<br/>HPA 3–6] --> redis[(Redis<br/>game state)]
+    eso[External Secrets]
+    mon[Prometheus + Grafana]
+  end
+  alb --> api
+  api --> rds[(RDS PostgreSQL<br/>hand history)]
+  sm[AWS Secrets Manager] --> eso --> api
+  ecr[Amazon ECR] --> api
+```
+
+## Delivery flow
+
+```mermaid
+flowchart LR
+  app[push to blackjack-app] --> ci[Build · Trivy scan · push to ECR] --> pr1[PR: image tag]
+  infra[blackjack-infra] --> tf[Plan on PR · manual Apply] --> pr2[PR: endpoints and ARNs]
+  pr1 --> deploy[(blackjack-deploy)]
+  pr2 --> deploy
+  deploy --> argo[Argo CD syncs the cluster]
+```
+
+After a one-time bootstrap, nothing is deployed by hand: pipelines open pull requests against the GitOps repo and Argo CD does the rest.
 
 ## Features
 
