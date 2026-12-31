@@ -25,7 +25,7 @@ After a one-time bootstrap, nothing is deployed by hand: pipelines open pull req
 
 ## Structure
 
-```
+```mermaid
 blackjack-infra/
 ├── .github/
 │   └── workflows/
