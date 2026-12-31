@@ -173,7 +173,7 @@ jobs:
           RDS_ENDPOINT=$(jq -r .rds_endpoint.value $RUNNER_TEMP/outputs.json)
           DB_NAME=$(jq -r .db_name.value $RUNNER_TEMP/outputs.json)
           DB_SECRET_ARN=$(jq -r .db_secret_arn.value $RUNNER_TEMP/outputs.json)
-          yq -i '.vpc_id = "'"$VPC_ID"'"' kubernetes/argocd/alb-controller-values.yaml
+          yq -i '.vpcId = "'"$VPC_ID"'"' kubernetes/argocd/alb-controller-values.yaml
           yq -i '.config.DB_HOST = "'"$RDS_ENDPOINT"'"' kubernetes/blackjack/values-eks.yaml
           yq -i '.config.DB_NAME = "'"$DB_NAME"'"' kubernetes/blackjack/values-eks.yaml
           yq -i '.externalSecret.secretId = "'"$DB_SECRET_ARN"'"' kubernetes/blackjack/values-eks.yaml

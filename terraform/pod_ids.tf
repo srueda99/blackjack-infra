@@ -1,3 +1,24 @@
+# --- GRAFANA PASSWORD ---
+
+resource "random_password" "grafana_admin" {
+  length  = 24
+  special = false
+}
+
+resource "aws_secretsmanager_secret" "grafana_admin" {
+  name                    = "blackjack/grafana-admin"
+  recovery_window_in_days = 0
+}
+
+resource "aws_secretsmanager_secret_version" "grafana_admin" {
+  secret_id = aws_secretsmanager_secret.grafana_admin.id
+  secret_string = jsonencode({
+    "admin-user"     = "admin"
+    "admin-password" = random_password.grafana_admin.result
+  })
+}
+
+
 # --- POD IDENTITY ESO ---
 
 resource "aws_iam_role" "eso" {
@@ -20,7 +41,10 @@ resource "aws_iam_role_policy" "eso_read_db_secret" {
     Statement = [{
       Effect   = "Allow"
       Action   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
-      Resource = aws_db_instance.db.master_user_secret[0].secret_arn
+      Resource = [
+        aws_db_instance.db.master_user_secret[0].secret_arn,
+        aws_secretsmanager_secret.grafana_admin.arn
+      ]
     }]
   })
 }
